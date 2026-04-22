@@ -8,15 +8,21 @@ for the Crop Recommendation dataset.
 import os
 import joblib
 import pandas as pd
+from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
 
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-DATASET_PATH    = os.path.join(os.path.dirname(__file__), '..', 'dataset', 'Crop_recommendation.csv')
-MODEL_DIR       = os.path.dirname(__file__)                          # model/
+DATASET_PATH      = os.path.join(os.path.dirname(__file__), '..', 'dataset', 'Crop_recommendation.csv')
+MODEL_DIR         = os.path.dirname(__file__)                        # model/
 SOIL_ENCODER_PATH = os.path.join(MODEL_DIR, 'soil_type_encoder.pkl')
 CROP_ENCODER_PATH = os.path.join(MODEL_DIR, 'crop_label_encoder.pkl')
+
+FEATURES          = ['soil_type', 'temperature', 'humidity', 'rainfall', 'ph']
+TARGET            = 'label'
+TEST_SIZE         = 0.20
+RANDOM_STATE      = 42
 
 
 # ── Data Loading ───────────────────────────────────────────────────────────────
@@ -224,6 +230,63 @@ def encode_features(df: pd.DataFrame) -> tuple[pd.DataFrame, LabelEncoder, Label
 
 # ── Main ───────────────────────────────────────────────────────────────────────
 
+# ── Feature Selection & Splitting ─────────────────────────────────────────────
+
+def select_features(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
+    """
+    Select model input features (X) and the target column (y).
+
+    Features : soil_type, temperature, humidity, rainfall, ph
+    Target   : label (encoded crop class)
+
+    Returns
+    -------
+    X : pd.DataFrame — feature matrix
+    y : pd.Series   — target vector
+    """
+    print("\n── Feature Selection ──────────────────────────────────────")
+    X = df[FEATURES]
+    y = df[TARGET]
+    print(f"  [✔] Features selected : {FEATURES}")
+    print(f"  [✔] Target            : '{TARGET}'")
+    print(f"  [i] X shape: {X.shape}  |  y shape: {y.shape}")
+    return X, y
+
+
+def split_data(
+    X: pd.DataFrame,
+    y: pd.Series,
+    test_size: float = TEST_SIZE,
+    random_state: int = RANDOM_STATE,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
+    """
+    Split features and target into training and test sets.
+
+    Parameters
+    ----------
+    test_size    : fraction reserved for testing (default 0.20 → 20%)
+    random_state : seed for reproducibility
+
+    Returns
+    -------
+    X_train, X_test, y_train, y_test
+    """
+    print("\n── Train / Test Split ─────────────────────────────────────")
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=test_size, random_state=random_state, stratify=y
+    )
+    print(f"  [i] Split ratio   : {int((1 - test_size) * 100)}% train / {int(test_size * 100)}% test")
+    print(f"  [i] Random state  : {random_state}")
+    print()
+    print(f"  {'Set':<10} {'X shape':<18} {'y shape'}")
+    print(f"  {'-'*40}")
+    print(f"  {'Train':<10} {str(X_train.shape):<18} {str(y_train.shape)}")
+    print(f"  {'Test':<10} {str(X_test.shape):<18} {str(y_test.shape)}")
+    return X_train, X_test, y_train, y_test
+
+
+# ── Main ───────────────────────────────────────────────────────────────────────
+
 def main():
     df = load_dataset(DATASET_PATH)
     inspect_dataset(df)
@@ -231,6 +294,8 @@ def main():
     df = engineer_features(df)
     df, soil_encoder, crop_encoder = encode_features(df)
     print_updated_sample(df)
+    X, y = select_features(df)
+    X_train, X_test, y_train, y_test = split_data(X, y)
 
 
 if __name__ == '__main__':
