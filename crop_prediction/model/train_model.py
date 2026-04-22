@@ -1,7 +1,7 @@
 """
 model/train_model.py
 --------------------
-Step 1: Load and clean the Crop Recommendation dataset.
+Step 1: Load, clean, and engineer features for the Crop Recommendation dataset.
 """
 
 import os
@@ -79,12 +79,79 @@ def clean_dataset(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+# ── Feature Engineering ────────────────────────────────────────────────────────
+
+def classify_soil_type(n: float, p: float, k: float) -> str:
+    """
+    Classify soil type based on the average of N, P, and K nutrient levels.
+
+    Thresholds:
+      - Sandy : average NPK < 40
+      - Loamy : average NPK between 40 and 60 (inclusive)
+      - Clay  : average NPK > 60
+
+    Parameters
+    ----------
+    n : float  — Nitrogen content
+    p : float  — Phosphorus content
+    k : float  — Potassium content
+
+    Returns
+    -------
+    str — One of 'Sandy', 'Loamy', or 'Clay'
+    """
+    avg_npk = (n + p + k) / 3
+    if avg_npk < 40:
+        return 'Sandy'
+    elif avg_npk <= 60:
+        return 'Loamy'
+    else:
+        return 'Clay'
+
+
+def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Apply feature engineering steps:
+      1. Add 'soil_type' column derived from N, P, K.
+      2. Drop raw N, P, K columns.
+    """
+    print("\n── Feature Engineering ────────────────────────────────────")
+
+    # Add soil_type column
+    df['soil_type'] = df.apply(
+        lambda row: classify_soil_type(row['N'], row['P'], row['K']),
+        axis=1
+    )
+    print("  [✔] Added column: 'soil_type'")
+
+    # Show distribution before dropping
+    distribution = df['soil_type'].value_counts().to_dict()
+    print(f"  [i] Soil type distribution: {distribution}")
+
+    # Drop N, P, K
+    df = df.drop(columns=['N', 'P', 'K'])
+    print("  [✔] Removed columns: N, P, K")
+
+    print(f"  [✔] Updated dataset shape: {df.shape}")
+    return df
+
+
+def print_updated_sample(df: pd.DataFrame) -> None:
+    """Print column names and first 5 rows of the engineered dataset."""
+    print("\n── Updated Dataset Sample ─────────────────────────────────")
+    print("  Columns:", list(df.columns))
+    print()
+    print(df.head().to_string(index=False))
+
+
 # ── Main ───────────────────────────────────────────────────────────────────────
 
 def main():
     df = load_dataset(DATASET_PATH)
     inspect_dataset(df)
     df = clean_dataset(df)
+    df = engineer_features(df)
+    print_updated_sample(df)
 
 
 if __name__ == '__main__':
