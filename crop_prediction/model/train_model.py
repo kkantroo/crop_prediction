@@ -10,6 +10,7 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, classification_report
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder, StandardScaler
 
@@ -19,8 +20,9 @@ from sklearn.preprocessing import LabelEncoder, StandardScaler
 DATASET_PATH      = os.path.join(os.path.dirname(__file__), '..', 'dataset', 'Crop_recommendation.csv')
 MODEL_DIR         = os.path.dirname(__file__)                        # model/
 SOIL_ENCODER_PATH = os.path.join(MODEL_DIR, 'soil_type_encoder.pkl')
-CROP_ENCODER_PATH = os.path.join(MODEL_DIR, 'crop_label_encoder.pkl')
+CROP_ENCODER_PATH = os.path.join(MODEL_DIR, 'encoder.pkl')
 SCALER_PATH       = os.path.join(MODEL_DIR, 'scaler.pkl')
+MODEL_PATH        = os.path.join(MODEL_DIR, 'crop_model.pkl')
 
 FEATURES          = ['soil_type', 'temperature', 'humidity', 'rainfall', 'ph']
 TARGET            = 'label'
@@ -343,7 +345,38 @@ def train_model(X_train: np.ndarray, y_train: pd.Series) -> RandomForestClassifi
     model.fit(X_train, y_train)
     
     print("  [✔] Training complete.")
+    
+    # Save the trained model
+    joblib.dump(model, MODEL_PATH)
+    print(f"  [✔] Model saved to: {os.path.basename(MODEL_PATH)}")
+    
     return model
+
+
+def evaluate_model(model: RandomForestClassifier, X_test: np.ndarray, y_test: pd.Series, crop_encoder: LabelEncoder) -> None:
+    """
+    Predict on test data and print evaluation metrics.
+    """
+    print("\n── Model Evaluation ───────────────────────────────────────")
+    
+    # Predict on test set
+    y_pred = model.predict(X_test)
+    
+    # Calculate accuracy
+    acc = accuracy_score(y_test, y_pred)
+    print(f"  [✔] Accuracy Score : {acc * 100:.2f}%\n")
+    
+    # Print classification report using actual crop names
+    print("  [i] Classification Report:")
+    report = classification_report(
+        y_test, 
+        y_pred, 
+        target_names=crop_encoder.classes_
+    )
+    
+    # Indent the report for clean formatting
+    for line in report.split('\n'):
+        print(f"      {line}")
 
 
 # ── Main ───────────────────────────────────────────────────────────────────────
@@ -359,6 +392,7 @@ def main():
     X_train, X_test, y_train, y_test = split_data(X, y)
     X_train_scaled, X_test_scaled, scaler = scale_features(X_train, X_test)
     model = train_model(X_train_scaled, y_train)
+    evaluate_model(model, X_test_scaled, y_test, crop_encoder)
 
 
 if __name__ == '__main__':
