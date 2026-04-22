@@ -7,7 +7,9 @@ for the Crop Recommendation dataset.
 
 import os
 import joblib
+import numpy as np
 import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder, StandardScaler
 
@@ -326,6 +328,24 @@ def scale_features(
     return X_train_scaled, X_test_scaled, scaler
 
 
+def train_model(X_train: np.ndarray, y_train: pd.Series) -> RandomForestClassifier:
+    """
+    Train a Random Forest Classifier on the scaled training data.
+
+    Returns
+    -------
+    model : Trained RandomForestClassifier instance
+    """
+    print("\n── Model Training ─────────────────────────────────────────")
+    print("  [i] Training RandomForestClassifier (n_estimators=200)...")
+    
+    model = RandomForestClassifier(n_estimators=200, random_state=RANDOM_STATE, n_jobs=-1)
+    model.fit(X_train, y_train)
+    
+    print("  [✔] Training complete.")
+    return model
+
+
 # ── Main ───────────────────────────────────────────────────────────────────────
 
 def main():
@@ -338,6 +358,7 @@ def main():
     X, y = select_features(df)
     X_train, X_test, y_train, y_test = split_data(X, y)
     X_train_scaled, X_test_scaled, scaler = scale_features(X_train, X_test)
+    model = train_model(X_train_scaled, y_train)
 
 
 if __name__ == '__main__':
