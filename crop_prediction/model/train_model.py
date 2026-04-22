@@ -9,7 +9,7 @@ import os
 import joblib
 import pandas as pd
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import LabelEncoder
+from sklearn.preprocessing import LabelEncoder, StandardScaler
 
 
 # ── Constants ──────────────────────────────────────────────────────────────────
@@ -18,6 +18,7 @@ DATASET_PATH      = os.path.join(os.path.dirname(__file__), '..', 'dataset', 'Cr
 MODEL_DIR         = os.path.dirname(__file__)                        # model/
 SOIL_ENCODER_PATH = os.path.join(MODEL_DIR, 'soil_type_encoder.pkl')
 CROP_ENCODER_PATH = os.path.join(MODEL_DIR, 'crop_label_encoder.pkl')
+SCALER_PATH       = os.path.join(MODEL_DIR, 'scaler.pkl')
 
 FEATURES          = ['soil_type', 'temperature', 'humidity', 'rainfall', 'ph']
 TARGET            = 'label'
@@ -287,6 +288,46 @@ def split_data(
 
 # ── Main ───────────────────────────────────────────────────────────────────────
 
+def scale_features(
+    X_train: pd.DataFrame,
+    X_test: pd.DataFrame,
+) -> tuple[pd.DataFrame, pd.DataFrame, StandardScaler]:
+    """
+    Fit StandardScaler on training data only, then transform both splits.
+
+    Fitting on training data only prevents data leakage — the scaler
+    has no knowledge of test-set statistics during training.
+
+    The fitted scaler is saved to model/scaler.pkl so identical
+    transformations can be applied to new inputs at prediction time.
+
+    Returns
+    -------
+    X_train_scaled : scaled training feature matrix
+    X_test_scaled  : scaled test feature matrix
+    scaler         : fitted StandardScaler instance
+    """
+    print("\n── Feature Scaling (StandardScaler) ───────────────────────")
+
+    scaler = StandardScaler()
+
+    # Fit ONLY on training data, then transform both sets
+    X_train_scaled = scaler.fit_transform(X_train)
+    X_test_scaled  = scaler.transform(X_test)
+
+    print(f"  [✔] Scaler fitted on training data only (shape: {X_train.shape})")
+    print(f"  [✔] X_train scaled  →  shape: {X_train_scaled.shape}")
+    print(f"  [✔] X_test  scaled  →  shape: {X_test_scaled.shape}")
+    print(f"  [i] Feature means (train): { {col: round(m, 4) for col, m in zip(X_train.columns, scaler.mean_)} }")
+
+    joblib.dump(scaler, SCALER_PATH)
+    print(f"  [✔] Scaler saved to: {os.path.basename(SCALER_PATH)}")
+
+    return X_train_scaled, X_test_scaled, scaler
+
+
+# ── Main ───────────────────────────────────────────────────────────────────────
+
 def main():
     df = load_dataset(DATASET_PATH)
     inspect_dataset(df)
@@ -296,6 +337,7 @@ def main():
     print_updated_sample(df)
     X, y = select_features(df)
     X_train, X_test, y_train, y_test = split_data(X, y)
+    X_train_scaled, X_test_scaled, scaler = scale_features(X_train, X_test)
 
 
 if __name__ == '__main__':
