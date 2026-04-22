@@ -1,16 +1,22 @@
 """
 model/train_model.py
 --------------------
-Step 1: Load, clean, and engineer features for the Crop Recommendation dataset.
+Load, clean, engineer features, and encode categorical columns
+for the Crop Recommendation dataset.
 """
 
 import os
+import joblib
 import pandas as pd
+from sklearn.preprocessing import LabelEncoder
 
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-DATASET_PATH = os.path.join(os.path.dirname(__file__), '..', 'dataset', 'Crop_recommendation.csv')
+DATASET_PATH    = os.path.join(os.path.dirname(__file__), '..', 'dataset', 'Crop_recommendation.csv')
+MODEL_DIR       = os.path.dirname(__file__)                          # model/
+SOIL_ENCODER_PATH = os.path.join(MODEL_DIR, 'soil_type_encoder.pkl')
+CROP_ENCODER_PATH = os.path.join(MODEL_DIR, 'crop_label_encoder.pkl')
 
 
 # ── Data Loading ───────────────────────────────────────────────────────────────
@@ -137,11 +143,83 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def print_updated_sample(df: pd.DataFrame) -> None:
-    """Print column names and first 5 rows of the engineered dataset."""
-    print("\n── Updated Dataset Sample ─────────────────────────────────")
+    """Print column names and first 5 rows of the processed dataset."""
+    print("\n── Final Dataset Sample ───────────────────────────────────")
     print("  Columns:", list(df.columns))
     print()
     print(df.head().to_string(index=False))
+
+
+# ── Encoding ───────────────────────────────────────────────────────────────────
+
+def encode_soil_type(df: pd.DataFrame) -> tuple[pd.DataFrame, LabelEncoder]:
+    """
+    Encode the 'soil_type' column using LabelEncoder and save the encoder.
+
+    Encoding map (alphabetical order by default):
+      Clay -> 0  |  Loamy -> 1  |  Sandy -> 2
+
+    Returns
+    -------
+    df           : DataFrame with 'soil_type' replaced by integer codes
+    soil_encoder : Fitted LabelEncoder (also saved to model/soil_type_encoder.pkl)
+    """
+    print("\n── Encoding: soil_type ────────────────────────────────────")
+
+    soil_encoder = LabelEncoder()
+    df['soil_type'] = soil_encoder.fit_transform(df['soil_type'])
+
+    mapping = dict(zip(soil_encoder.classes_, soil_encoder.transform(soil_encoder.classes_)))
+    print(f"  [i] Encoding map: {mapping}")
+
+    joblib.dump(soil_encoder, SOIL_ENCODER_PATH)
+    print(f"  [✔] Encoder saved to: {os.path.basename(SOIL_ENCODER_PATH)}")
+
+    return df, soil_encoder
+
+
+def encode_crop_label(df: pd.DataFrame) -> tuple[pd.DataFrame, LabelEncoder]:
+    """
+    Encode the 'label' (crop name) column using LabelEncoder and save the encoder.
+
+    The 'label' column is the prediction target — encoding converts crop names
+    (e.g. 'rice', 'maize') into integer class indices for model training.
+
+    Returns
+    -------
+    df            : DataFrame with 'label' replaced by integer class indices
+    crop_encoder  : Fitted LabelEncoder (also saved to model/crop_label_encoder.pkl)
+    """
+    print("\n── Encoding: label (crop) ─────────────────────────────────")
+
+    crop_encoder = LabelEncoder()
+    df['label'] = crop_encoder.fit_transform(df['label'])
+
+    unique_crops = list(zip(crop_encoder.classes_, crop_encoder.transform(crop_encoder.classes_)))
+    print(f"  [i] Unique crops ({len(crop_encoder.classes_)}):")
+    for name, code in unique_crops:
+        print(f"        {code:>2}  →  {name}")
+
+    joblib.dump(crop_encoder, CROP_ENCODER_PATH)
+    print(f"  [✔] Encoder saved to: {os.path.basename(CROP_ENCODER_PATH)}")
+
+    return df, crop_encoder
+
+
+def encode_features(df: pd.DataFrame) -> tuple[pd.DataFrame, LabelEncoder, LabelEncoder]:
+    """
+    Orchestrate all encoding steps.
+
+    Returns
+    -------
+    df            : Fully encoded DataFrame
+    soil_encoder  : Fitted encoder for soil_type
+    crop_encoder  : Fitted encoder for label (crop)
+    """
+    df, soil_encoder = encode_soil_type(df)
+    df, crop_encoder = encode_crop_label(df)
+    print("\n[✔] Encoding complete.")
+    return df, soil_encoder, crop_encoder
 
 
 # ── Main ───────────────────────────────────────────────────────────────────────
@@ -151,6 +229,7 @@ def main():
     inspect_dataset(df)
     df = clean_dataset(df)
     df = engineer_features(df)
+    df, soil_encoder, crop_encoder = encode_features(df)
     print_updated_sample(df)
 
 
